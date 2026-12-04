@@ -163,6 +163,8 @@ P.forEach((p,i)=>{const d=document.createElement('div');d.className='pt';d.id='p
  d.onclick=()=>{sel=i;update();};const [a,b]=d.querySelectorAll('input');a.oninput=()=>{if(a.value!==''&&!isNaN(+a.value)){p.name='';p.lat=Math.max(-90,Math.min(90,+a.value));update();}};b.oninput=()=>{if(b.value!==''&&!isNaN(+b.value)){p.name='';p.lon=+b.value;update();}};$('ctl').appendChild(d);});
 const ps2=document.createElement('select');ps2.innerHTML=PK.map(k=>`<option value="${k}">${PROJ[k].name}</option>`).join('');ps2.onchange=()=>{PJ=ps2.value;fitFlat();update();};$('ctl').appendChild(ps2);
 const PRE=[
+ ['1879 Spain–Algeria: Filhaoussen, M\'Sabiha, Mulhacén',[[35.013921,-1.686680,'Filhaoussen'],[35.663103,-0.843302,"M'Sabiha"],[37.054886,-3.312190,'Mulhacén']]],
+ ['1879 Spain–Algeria: Filhaoussen, M\'Sabiha, Tetica',[[35.013921,-1.686680,'Filhaoussen'],[35.663103,-0.843302,"M'Sabiha"],[37.253696,-2.411486,'Tetica']]],
  ["Cel theo: Mike's → Pikes Peak",[[39.0,-104.5,"Mike's"],[38.840279,-105.044441,"Pikes Peak"]]],
  ["Cel theo: observer → Baril Peak",[[50.35,-113.71,"Observer"],[50.29755,-114.755318,"Baril Peak"]]],
  ["Cel theo: Mike's → Blodgett Peak",[[39.0,-104.5,"Mike's"],[38.958889,-104.907219,"Blodgett Peak"]]],

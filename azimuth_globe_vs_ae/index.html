@@ -107,11 +107,12 @@ east = ${E.toFixed(1)} km   north = ${N.toFixed(1)} km
 az = atan2(${E.toFixed(1)}, ${N.toFixed(1)}) = ${isNaN(fAz(A,B))?'undefined at the pole':fAz(A,B).toFixed(4)+'°'}
 
 Source: Snyder (1987), eqs. (25-3) and (25-4), north polar aspect, p. 195. R = 6,371 km.`;}
+const km=d=>(d<1000?d.toFixed(2):d.toFixed(0))+' km';
 function update(){const A=P[0],B=P[1];const g1=gAz(A,B),f1=fAz(A,B);dial(g1,f1);
  let h=`<table><tr><th>A → B</th><th class="cy">Globe</th><th class="am">Flat AE</th></tr>
  <tr><td>Face at A${A.name?' ('+A.name+')':''}</td><td class="cy">${g1.toFixed(2)}°</td><td class="am">${isNaN(f1)?'–':f1.toFixed(2)+'°'}</td></tr>
  <tr><td>Face at B${B.name?' ('+B.name+')':''} (back to A)</td><td class="cy">${gAz(B,A).toFixed(2)}°</td><td class="am">${isNaN(fAz(B,A))?'–':fAz(B,A).toFixed(2)+'°'}</td></tr>
- <tr><td>Distance</td><td class="cy">${gDist(A,B).toFixed(0)} km</td><td class="am">${fDist(A,B).toFixed(0)} km</td></tr>
+ <tr><td>Distance</td><td class="cy">${km(gDist(A,B))}</td><td class="am">${km(fDist(A,B))}</td></tr>
  <tr><td>AE − globe at A</td><td colspan=2 class="yl">${isNaN(f1)?'–':(((f1-g1+540)%360)-180).toFixed(2)+'°'}</td></tr></table>`;
  if(tri){const gA=[],fA=[];for(let i=0;i<3;i++){const j=(i+1)%3,k=(i+2)%3;gA.push(ang(gAz(P[i],P[j]),gAz(P[i],P[k])));fA.push(ang(fAz(P[i],P[j]),fAz(P[i],P[k])));}
   const gs=gA.reduce((a,b)=>a+b),fs=fA.reduce((a,b)=>a+b),eps=gs-180;
@@ -127,7 +128,8 @@ function update(){const A=P[0],B=P[1];const g1=gAz(A,B),f1=fAz(A,B);dial(g1,f1);
 // ---------- controls ----------
 P.forEach((p,i)=>{const d=document.createElement('div');d.className='pt';d.id='pt'+i;d.innerHTML=`<b>${p.n}</b> lat <input type=number step=0.0001> lon <input type=number step=0.0001>`;
  d.onclick=()=>{sel=i;update();};const [a,b]=d.querySelectorAll('input');a.oninput=()=>{if(!isNaN(+a.value)&&a.value!==''){p.name='';p.lat=Math.max(-90,Math.min(90,+a.value));update();}};b.oninput=()=>{if(!isNaN(+b.value)&&b.value!==''){p.name='';p.lon=+b.value;update();}};$('ctl').appendChild(d);});
-const PRE=[['Long Beach → Tokyo',[[33.7701,-118.1937,'Long Beach'],[35.6812,139.7671,'Tokyo']]],
+const PRE=[['Pikes Peak → Mike\'s house',[[38.840279,-105.044441,'Pikes Peak'],[39.00,-104.50,'Mike\'s']]],
+ ['Long Beach → Tokyo',[[33.7701,-118.1937,'Long Beach'],[35.6812,139.7671,'Tokyo']]],
  ['London → New York',[[51.5074,-0.1278,'London'],[40.7128,-74.0060,'New York']]],
  ['Sydney → Santiago',[[-33.8688,151.2093,'Sydney'],[-33.4489,-70.6693,'Santiago']]],
  ['Cape Town → Perth',[[-33.9249,18.4241,'Cape Town'],[-31.9523,115.8613,'Perth']]],

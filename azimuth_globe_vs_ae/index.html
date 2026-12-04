@@ -1,133 +1,167 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Azimuth: Globe vs Flat AE Map</title>
+<html lang="en"><head><meta charset="utf-8"><title>Azimuth: Globe vs Flat Maps</title>
 <style>
 body{margin:0;background:#0b0d10;color:#e8e4da;font:15px/1.45 system-ui,sans-serif}
-header{padding:14px 22px 4px}h1{font:600 22px Georgia,serif;margin:0 0 4px}header p{margin:0;color:#a39d90;max-width:1150px}
-.ctl{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:10px 22px}
+header{padding:14px 22px 4px}h1{font:600 22px Georgia,serif;margin:0 0 4px}header p{margin:0;color:#a39d90;max-width:1250px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 22px}
 .pt{background:#151920;border:1px solid #262c36;border-radius:8px;padding:6px 10px;cursor:pointer}
 .pt.sel{border-color:#e0b354}.pt b{display:inline-block;width:16px}
-.pt input{width:78px;background:#0b0d10;color:#e8e4da;border:1px solid #333;border-radius:4px;padding:2px 4px}
-button{background:#1d232c;color:#e8e4da;border:1px solid #333;border-radius:6px;padding:6px 12px;cursor:pointer}button.on{background:#e0b354;color:#111}
-.grid{display:grid;grid-template-columns:560px 560px 1fr;gap:16px;padding:6px 22px 22px}
+.pt input{width:86px;background:#0b0d10;color:#e8e4da;border:1px solid #333;border-radius:4px;padding:2px 4px}
+button,select{background:#1d232c;color:#e8e4da;border:1px solid #333;border-radius:6px;padding:6px 10px;cursor:pointer}button.on{background:#e0b354;color:#111}
+.grid{display:grid;grid-template-columns:560px 560px 1fr;gap:16px;padding:6px 22px 16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 22px 22px}
 .card{background:#12161c;border:1px solid #232933;border-radius:10px;padding:10px}
 .card h3{margin:0 0 6px;font:600 13px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#a39d90}
 canvas.map{width:540px;height:540px;display:block;border-radius:6px;cursor:crosshair}
 pre{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;margin:0}
 table{border-collapse:collapse;width:100%;font:14px ui-monospace,monospace}td,th{padding:4px 6px;border-bottom:1px solid #232933;text-align:right}th:first-child,td:first-child{text-align:left}
+tr.cur td{background:#1d2430}
 .cy{color:#59c3d6}.am{color:#f0a040}.yl{color:#e0b354}.dim{color:#a39d90;font-size:13px}
 </style></head><body>
-<header><h1>Which way do I face? Azimuth on the globe vs on the flat azimuthal-equidistant (AE) map</h1>
-<p>Pick the point being edited (A, B, C), then click either map or type coordinates. Azimuth is the direction to face, measured clockwise from local north. <span class="cy">Cyan: globe (great circle)</span>. <span class="am">Amber: flat AE map (straight line, north = toward the North Pole at the centre)</span>. Drag the globe to turn it; drag and scroll the AE map to pan and zoom.</p></header>
+<header><h1>Which way do I face? Azimuth on the globe and on flat maps</h1>
+<p>Pick the point being edited (A, B, C), then click either map or type coordinates, or choose a preset. Azimuth is the direction to face, clockwise from local north. <span class="cy">Cyan: globe (great circle).</span> <span class="am">Amber: the chosen flat map (straight line on the map; north = the way the map's meridian runs at that point).</span> Drag the globe to turn it; drag and scroll the flat map to pan and zoom.</p></header>
 <div class="ctl" id="ctl"></div>
 <div class="grid">
  <div class="card"><h3>Globe (orthographic view)</h3><canvas class="map" id="g"></canvas></div>
- <div class="card"><h3>Flat AE map (north-pole centred)</h3><canvas class="map" id="f"></canvas></div>
+ <div class="card"><h3 id="ftitle">Flat map</h3><canvas class="map" id="f"></canvas><div class="dim" id="fnote" style="margin-top:6px"></div></div>
  <div class="card"><h3>Direction to face from A</h3><canvas id="dial" width="260" height="260" style="width:260px;height:260px"></canvas><div id="out"></div></div>
 </div>
-<div class="grid" style="grid-template-columns:1fr 1fr"><div class="card"><h3 class="cy">Globe azimuth A → B (great circle)</h3><pre id="eqg"></pre></div><div class="card"><h3 class="am">Flat AE azimuth A → B (straight line on the map)</h3><pre id="eqf"></pre></div></div>
-<script src="land.js"></script>
+<div class="grid2"><div class="card"><h3>Every map, A → B</h3><div id="all"></div></div><div class="card" id="tricard"><h3>Triangle ABC on the chosen map</h3><div id="tri"></div></div></div>
+<div class="grid2"><div class="card"><h3 class="cy">Globe azimuth A → B (great circle)</h3><pre id="eqg"></pre></div><div class="card"><h3 class="am" id="eqft">Flat map azimuth A → B</h3><pre id="eqf"></pre></div></div>
+<script src="land.js"></script><script src="pgrid.js"></script>
 <script>
 const D=Math.PI/180,R=6371,KMPD=R*D,$=id=>document.getElementById(id);
-const P=[{n:'A',lat:51.5,lon:-0.1},{n:'B',lat:40.7,lon:-74.0},{n:'C',lat:-33.9,lon:18.4}];
-let sel=0,tri=true;
-// ---------- math ----------
+const P=[{n:'A',lat:51.5074,lon:-0.1278,name:'London'},{n:'B',lat:40.7128,lon:-74.006,name:'New York'},{n:'C',lat:-33.9249,lon:18.4241,name:'Cape Town'}];
+let sel=0,tri=false,PJ='ae';
+// ---------- globe ----------
 const vec=p=>[Math.cos(p.lat*D)*Math.cos(p.lon*D),Math.cos(p.lat*D)*Math.sin(p.lon*D),Math.sin(p.lat*D)];
 const ll=v=>({lat:Math.asin(Math.max(-1,Math.min(1,v[2])))/D,lon:Math.atan2(v[1],v[0])/D});
 function gAz(a,b){const p1=a.lat*D,p2=b.lat*D,dl=(b.lon-a.lon)*D;return(Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))/D+360)%360;}
 function gDist(a,b){const u=vec(a),v=vec(b);return Math.atan2(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]),u[0]*v[0]+u[1]*v[1]+u[2]*v[2])*R;}
-function gPath(a,b,n=96){const u=vec(a),v=vec(b),w=Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1]+u[2]*v[2])));const out=[];for(let i=0;i<=n;i++){const t=i/n,s1=w?Math.sin((1-t)*w)/Math.sin(w):1-t,s2=w?Math.sin(t*w)/Math.sin(w):t;out.push(ll([s1*u[0]+s2*v[0],s1*u[1]+s2*v[1],s1*u[2]+s2*v[2]]));}return out;}
-const ae=p=>{const r=(90-p.lat)*KMPD;return[r*Math.sin(p.lon*D),-r*Math.cos(p.lon*D)];};
-const aeInv=(x,y)=>({lat:90-Math.hypot(x,y)/KMPD,lon:Math.atan2(x,-y)/D});
-function fAz(a,b){if(a.lat>89.9999)return NaN;const pa=ae(a),pb=ae(b),dx=pb[0]-pa[0],dy=pb[1]-pa[1],l=a.lon*D;
- return(Math.atan2(dx*Math.cos(l)+dy*Math.sin(l),-dx*Math.sin(l)+dy*Math.cos(l))/D+360)%360;}
-const fDist=(a,b)=>{const p=ae(a),q=ae(b);return Math.hypot(q[0]-p[0],q[1]-p[1]);};
-function fPath(a,b,n=96){const p=ae(a),q=ae(b),o=[];for(let i=0;i<=n;i++){const t=i/n;o.push(aeInv(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t));}return o;}
+function gPath(a,b,n=96){const u=vec(a),v=vec(b),w=Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1]+u[2]*v[2])));const o=[];for(let i=0;i<=n;i++){const t=i/n,s1=w?Math.sin((1-t)*w)/Math.sin(w):1-t,s2=w?Math.sin(t*w)/Math.sin(w):t;o.push(ll([s1*u[0]+s2*v[0],s1*u[1]+s2*v[1],s1*u[2]+s2*v[2]]));}return o;}
+// ---------- flat maps (Snyder 1987, sphere, R = 6,371 km) ----------
+const T=Math.tan,S=Math.sin,C=Math.cos,PI=Math.PI;
+const LCC=(()=>{const f1=33*D,f2=45*D,f0=39*D,n=Math.log(C(f1)/C(f2))/Math.log(T(PI/4+f2/2)/T(PI/4+f1/2)),F=C(f1)*Math.pow(T(PI/4+f1/2),n)/n,r0=R*F/Math.pow(T(PI/4+f0/2),n);return{n,F,r0,l0:-96};})();
+function presKm(lat,lon){lon=((lon+180)%360+360)%360-180;const i=lat+90,j=lon+180,i0=Math.min(Math.max(Math.floor(i),0),179),j0=Math.min(Math.max(Math.floor(j),0),359),fi=i-i0,fj=j-j0,X=PGRID.x,Y=PGRID.y;
+ if(lat>-1&&lat<0){const x0=(1-fj)*X[i0][j0]+fj*X[i0][j0+1],y0=(1-fj)*Y[i0][j0]+fj*Y[i0][j0+1],x1=(1-fj)*PGRID.x0s[j0]+fj*PGRID.x0s[j0+1],y1=(1-fj)*PGRID.y0s[j0]+fj*PGRID.y0s[j0+1];return[(1-fi)*x0+fi*x1,(1-fi)*y0+fi*y1];}
+ const a=(1-fj)*X[i0][j0]+fj*X[i0][j0+1],b=(1-fj)*X[i0+1][j0]+fj*X[i0+1][j0+1],c=(1-fj)*Y[i0][j0]+fj*Y[i0][j0+1],d=(1-fj)*Y[i0+1][j0]+fj*Y[i0+1][j0+1];return[(1-fi)*a+fi*b,(1-fi)*c+fi*d];}
+function mollT(f){if(Math.abs(f)>89.9999*D)return Math.sign(f)*PI/2;let t=f;for(let k=0;k<30;k++){const d=-(2*t+S(2*t)-PI*S(f))/(2+2*C(2*t));t+=d;if(Math.abs(d)<1e-12)break;}return t;}
+const PROJ={
+ ae:{name:'Flat disc: azimuthal equidistant (North Pole centre)',fam:'pole',f:(p,l)=>{const r=R*(PI/2-p);return[r*S(l),-r*C(l)];},
+  eq:'ρ = R (π/2 − φ)\nx = R (π/2 − φ) sin λ\ny = −R (π/2 − φ) cos λ',src:'eqs. (25-3), (25-4), p. 195',note:'True distance from the North Pole; the South Pole becomes the rim.'},
+ stereo:{name:'Polar stereographic (conformal)',fam:'pole',dom:p=>p>-60*D,f:(p,l)=>{const r=2*R*T(PI/4-p/2);return[r*S(l),-r*C(l)];},
+  eq:'x = 2R tan(π/4 − φ/2) sin λ\ny = −2R tan(π/4 − φ/2) cos λ   (k₀ = 1)',src:'eqs. (21-5), (21-6), p. 158',note:'Angle-true at every point (conformal). Shown north of 60° S.'},
+ laea:{name:'Polar Lambert azimuthal equal-area',fam:'pole',f:(p,l)=>{const r=2*R*S(PI/4-p/2);return[r*S(l),-r*C(l)];},
+  eq:'x = 2R sin(π/4 − φ/2) sin λ\ny = −2R sin(π/4 − φ/2) cos λ',src:'eqs. (24-3), (24-4), p. 186',note:'True area; the South Pole becomes the rim.'},
+ gnom:{name:'Polar gnomonic',fam:'pole',dom:p=>p>10*D,f:(p,l)=>{const r=R/T(p);return[r*S(l),-r*C(l)];},
+  eq:'x = R cot φ sin λ\ny = −R cot φ cos λ',src:'eqs. (22-6), (22-7), p. 167',note:'Every great circle is a straight line. Shown north of 10° N.'},
+ ortho:{name:'Polar orthographic',fam:'pole',dom:p=>p>0,f:(p,l)=>{const r=R*C(p);return[r*S(l),-r*C(l)];},
+  eq:'x = R cos φ sin λ\ny = −R cos φ cos λ',src:'eqs. (20-3), (20-6), p. 149',note:'The northern hemisphere as seen from far above the pole.'},
+ dpae:{name:'Dual-pole: azimuthal equidistant about 0°, 0°',fam:'eq',dom:(p,l)=>C(p)*C(l)>-0.9999,f:(p,l)=>{const cc=Math.max(-1,Math.min(1,C(p)*C(l))),c=Math.acos(cc),k=c>1e-9?c/S(c):1;return[R*k*C(p)*S(l),R*k*S(p)];},
+  eq:'cos c = cos φ cos λ\nk′ = c / sin c\nx = R k′ cos φ sin λ\ny = R k′ sin φ',src:'eqs. (5-3), (25-2), (22-4), (22-5) with φ₁ = 0, λ₀ = 0, pp. 30, 195',note:'Both poles on one sheet; the point 0°, 180° becomes the rim.'},
+ dpc:{name:'DP Custom: dual-pole map, digitised',fam:'dp',f:(p,l)=>presKm(p/D,l/D),
+  eq:'(φ, λ) → (x, y) by lookup in the digitised grid of the hand-drawn dual-pole map:\nlatitude rings every 15° about each pole, drawn meridians every 15°,\nstraight between rings, at the map\'s own scale (9.41 px per degree of latitude = 111.195 km).\nBilinear between 1° grid nodes.',src:'',note:'The hand-drawn dual-pole map, digitised: rings every 15° about each pole and meridians every 15°, at the map\'s own scale. The sheet tears along the equator.'},
+ eqc:{name:'Equirectangular (plate carrée)',fam:'cyl',f:(p,l)=>[R*l,R*p],eq:'x = R λ\ny = R φ',src:'eqs. (12-1), (12-2) with φ₁ = 0, p. 91',note:'Latitude and longitude drawn as a square grid.'},
+ merc:{name:'Mercator (conformal)',fam:'cyl',dom:p=>Math.abs(p)<85*D,f:(p,l)=>[R*l,R*Math.log(T(PI/4+p/2))],eq:'x = R λ\ny = R ln tan(π/4 + φ/2)',src:'eqs. (7-1), (7-2), p. 41',note:'Angle-true at every point; a constant compass heading is a straight line. Shown to 85°.'},
+ miller:{name:'Miller cylindrical',fam:'cyl',f:(p,l)=>[R*l,R*Math.log(T(PI/4+0.4*p))/0.8],eq:'x = R λ\ny = R ln tan(π/4 + 0.4 φ) / 0.8',src:'eqs. (11-1), (11-2), p. 88',note:''},
+ cea:{name:'Lambert cylindrical equal-area',fam:'cyl',f:(p,l)=>[R*l,R*S(p)],eq:'x = R λ\ny = R sin φ',src:'eqs. (10-1), (10-2) with φₛ = 0, p. 77',note:'True area.'},
+ sinu:{name:'Sinusoidal',fam:'cyl',f:(p,l)=>[R*l*C(p),R*p],eq:'x = R λ cos φ\ny = R φ',src:'eqs. (30-1), (30-2), p. 247',note:'True area.'},
+ moll:{name:'Mollweide',fam:'cyl',f:(p,l)=>{const t=mollT(p);return[Math.sqrt(8)/PI*R*l*C(t),Math.SQRT2*R*S(t)];},eq:'2θ + sin 2θ = π sin φ (solved by Newton, eq. 31-4)\nx = (√8 / π) R λ cos θ\ny = √2 R sin θ',src:'eqs. (31-1) to (31-4), p. 251',note:'True area.'},
+ lcc:{name:'Lambert conformal conic (standard parallels 33° and 45° N, central meridian 96° W)',fam:'cone',dom:p=>p>-30*D,f:(p,l)=>{const r=R*LCC.F/Math.pow(T(PI/4+p/2),LCC.n),th=LCC.n*(((l/D-LCC.l0+540)%360)-180)*D;return[r*S(th),LCC.r0-r*C(th)];},
+  eq:'n = ln(cos φ₁ / cos φ₂) / ln[tan(π/4 + φ₂/2) / tan(π/4 + φ₁/2)]\nF = cos φ₁ tanⁿ(π/4 + φ₁/2) / n\nρ = R F / tanⁿ(π/4 + φ/2)\nθ = n (λ − λ₀)\nx = ρ sin θ\ny = ρ₀ − ρ cos θ',src:'eqs. (15-1) to (15-3), (14-1), (14-2), (14-4), pp. 100–107',note:'Angle-true at every point. Shown north of 30° S.'}
+};
+const PK=Object.keys(PROJ);
+const pr=(k,p)=>{const J=PROJ[k],la=p.lat*D,lo=(((p.lon+180)%360+360)%360-180)*D;if(J.dom&&!J.dom(la,lo))return null;const q=J.f(la,lo);return isFinite(q[0])&&isFinite(q[1])?q:null;};
+const H=1e-3;
+function mapFrame(k,p){const a=pr(k,p),n=pr(k,{lat:Math.min(p.lat+H,90),lon:p.lon}),s=pr(k,{lat:Math.max(p.lat-H,-90),lon:p.lon}),e=pr(k,{lat:p.lat,lon:p.lon+H});
+ if(!a||!e)return null;let N;if(n&&p.lat+H<=90)N=[n[0]-a[0],n[1]-a[1]];else if(s)N=[a[0]-s[0],a[1]-s[1]];else return null;return{a,N,E:[e[0]-a[0],e[1]-a[1]]};}
+const cr=(u,v)=>u[0]*v[1]-u[1]*v[0],dt=(u,v)=>u[0]*v[0]+u[1]*v[1];
+function fAz(k,A,B){const F=mapFrame(k,A),b=pr(k,B);if(!F||!b)return NaN;const d=[b[0]-F.a[0],b[1]-F.a[1]];if(Math.hypot(...d)<1e-9)return NaN;const sg=Math.sign(cr(F.N,F.E))||-1;
+ return(Math.atan2(sg*cr(F.N,d),dt(F.N,d))/D+360)%360;}
+const fDist=(k,A,B)=>{const a=pr(k,A),b=pr(k,B);return a&&b?Math.hypot(b[0]-a[0],b[1]-a[1]):NaN;};
+function fInvKm(k,X,Y,g){let p={lat:g.lat,lon:g.lon};for(let it=0;it<25;it++){const a=pr(k,p),b=pr(k,{lat:p.lat+H,lon:p.lon}),c=pr(k,{lat:p.lat,lon:p.lon+H});if(!a||!b||!c)return null;
+ const j11=(b[0]-a[0])/H,j21=(b[1]-a[1])/H,j12=(c[0]-a[0])/H,j22=(c[1]-a[1])/H,det=j11*j22-j12*j21;if(Math.abs(det)<1e-12)return null;const rx=X-a[0],ry=Y-a[1];
+ const dl=(j22*rx-j12*ry)/det,dn=(-j21*rx+j11*ry)/det;p={lat:Math.max(-89.999,Math.min(89.999,p.lat+dl)),lon:((p.lon+dn+540)%360)-180};if(Math.hypot(rx,ry)<1e-4)break;}
+ const q=pr(k,p);return q&&Math.hypot(q[0]-X,q[1]-Y)<1?p:null;}
+function fPath(k,A,B,n=96){const a=pr(k,A),b=pr(k,B),o=[];if(!a||!b)return o;let g={lat:A.lat,lon:A.lon};for(let i=0;i<=n;i++){const t=i/n,q=fInvKm(k,a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,g);if(q){o.push(q);g=q;}else o.push(null);}return o;}
 const ang=(x,y)=>{const d=Math.abs(x-y)%360;return d>180?360-d:d;};
 const dms=x=>{if(isNaN(x))return'–';const s=Math.round(x*3600);return`${Math.floor(s/3600)}° ${String(Math.floor(s%3600/60)).padStart(2,'0')}′ ${String(s%60).padStart(2,'0')}″`;};
-// ---------- canvases ----------
-const dpr=Math.min(devicePixelRatio||1,2);
-function setup(id){const c=$(id);c.width=540*dpr;c.height=540*dpr;const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);return x;}
-const gx=setup('g'),fx=setup('f'),S=540,GR=250;
-let view={la:30,lo:-30},fv={s:250/(180*KMPD)*1.0,ox:0,oy:0};
-function gProj(p){const la=p.lat*D,dl=(p.lon-view.lo)*D,l0=view.la*D;const c=Math.sin(l0)*Math.sin(la)+Math.cos(l0)*Math.cos(la)*Math.cos(dl);
- return[S/2+GR*Math.cos(la)*Math.sin(dl),S/2-GR*(Math.cos(l0)*Math.sin(la)-Math.sin(l0)*Math.cos(la)*Math.cos(dl)),c>0];}
-function gInv(px,py){const x=(px-S/2)/GR,y=-(py-S/2)/GR,rho=Math.hypot(x,y);if(rho>1)return null;if(rho<1e-9)return{lat:view.la,lon:view.lo};const c=Math.asin(rho),l0=view.la*D;
- return{lat:Math.asin(Math.cos(c)*Math.sin(l0)+y*Math.sin(c)*Math.cos(l0)/rho)/D,lon:((view.lo+Math.atan2(x*Math.sin(c),rho*Math.cos(l0)*Math.cos(c)-y*Math.sin(l0)*Math.sin(c))/D)+540)%360-180};}
-const fProj=p=>{const q=ae(p);return[S/2+fv.ox+q[0]*fv.s,S/2+fv.oy-q[1]*fv.s];};
-const fInv=(px,py)=>{const p=aeInv((px-S/2-fv.ox)/fv.s,-(py-S/2-fv.oy)/fv.s);return p.lat<-90?null:p;};
-function stroke(x,pts,proj,col,w,dash){x.strokeStyle=col;x.lineWidth=w;x.setLineDash(dash||[]);x.beginPath();let up=true;for(const p of pts){const q=proj(p);if(q[2]===false){up=true;continue;}up?x.moveTo(q[0],q[1]):x.lineTo(q[0],q[1]);up=false;}x.stroke();x.setLineDash([]);}
-function grat(){const g=[];for(let la=-80;la<=80;la+=20){const r=[];for(let lo=-180;lo<=180;lo+=3)r.push({lat:la,lon:lo});g.push(r);}for(let lo=-180;lo<180;lo+=30){const r=[];for(let la=-90;la<=90;la+=3)r.push({lat:la,lon:lo});g.push(r);}return g;}
+const dg=x=>isNaN(x)?'–':x.toFixed(2)+'°',sgn=x=>isNaN(x)?'–':(x>=0?'+':'')+x.toFixed(2)+'°',df=(f,g)=>isNaN(f)?NaN:((f-g+540)%360)-180;
+const km=d=>isNaN(d)?'–':(d<1000?d.toFixed(2):d.toFixed(0))+' km';
+// ---------- drawing ----------
+const dpr=Math.min(devicePixelRatio||1,2);function setup(id){const c=$(id);c.width=540*dpr;c.height=540*dpr;const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);return x;}
+const gx=setup('g'),fx=setup('f'),SZ=540,GR=250;let view={la:30,lo:-30},fv={s:1,ox:0,oy:0,cx:0,cy:0};
+function gProj(p){if(!p)return[0,0,false];const la=p.lat*D,dl=(p.lon-view.lo)*D,l0=view.la*D;const c=S(l0)*S(la)+C(l0)*C(la)*C(dl);return[SZ/2+GR*C(la)*S(dl),SZ/2-GR*(C(l0)*S(la)-S(l0)*C(la)*C(dl)),c>0];}
+function gInv(px,py){const x=(px-SZ/2)/GR,y=-(py-SZ/2)/GR,rho=Math.hypot(x,y);if(rho>1)return null;if(rho<1e-9)return{lat:view.la,lon:view.lo};const c=Math.asin(rho),l0=view.la*D;
+ return{lat:Math.asin(C(c)*S(l0)+y*S(c)*C(l0)/rho)/D,lon:((view.lo+Math.atan2(x*S(c),rho*C(l0)*C(c)-y*S(l0)*S(c))/D)+540)%360-180};}
+const fScr=q=>[SZ/2+fv.ox+(q[0]-fv.cx)*fv.s,SZ/2+fv.oy-(q[1]-fv.cy)*fv.s];
+const fProj=p=>{if(!p)return[0,0,false];const q=pr(PJ,p);if(!q)return[0,0,false];const s=fScr(q);return[s[0],s[1],true];};
+function fInv(px,py){const X=(px-SZ/2-fv.ox)/fv.s+fv.cx,Y=-(py-SZ/2-fv.oy)/fv.s+fv.cy;let best=null,bd=1e18;for(const g of SEEDS){const q=pr(PJ,g);if(!q)continue;const d=Math.hypot(q[0]-X,q[1]-Y);if(d<bd){bd=d;best=g;}}return best?fInvKm(PJ,X,Y,best):null;}
+const SEEDS=[];for(let la=-88;la<=88;la+=4)for(let lo=-178;lo<=178;lo+=4)SEEDS.push({lat:la,lon:lo});
+let JUMP=1e9;
+function stroke(x,pts,proj,col,w,dash){x.strokeStyle=col;x.lineWidth=w;x.setLineDash(dash||[]);x.beginPath();let prev=null;for(const p of pts){const q=proj(p);if(!q[2]){prev=null;continue;}if(prev&&Math.hypot(q[0]-prev[0],q[1]-prev[1])<JUMP)x.lineTo(q[0],q[1]);else x.moveTo(q[0],q[1]);prev=q;}x.stroke();x.setLineDash([]);}
+function grat(){const g=[];for(let la=-80;la<=80;la+=20){const r=[];for(let lo=-180;lo<=180;lo+=2)r.push({lat:la,lon:lo});g.push(r);}for(let lo=-180;lo<180;lo+=30){const r=[];for(let la=-90;la<=90;la+=2)r.push({lat:la,lon:lo});g.push(r);}return g;}
 const GRAT=grat(),LANDP=LAND.map(r=>r.map(([lon,lat])=>({lat,lon})));
-const pairs=()=>tri?[[0,1],[1,2],[2,0]]:[[0,1]];
-function marker(x,q,n,col){x.fillStyle=col;x.beginPath();x.arc(q[0],q[1],5,0,7);x.fill();x.fillStyle='#fff';x.font='bold 14px system-ui';x.fillText(n,q[0]+8,q[1]-8);}
-function drawGlobe(){const x=gx;x.clearRect(0,0,S,S);x.fillStyle='#14263a';x.beginPath();x.arc(S/2,S/2,GR,0,7);x.fill();
+const pairs=()=>tri?[[0,1],[1,2],[2,0]]:[[0,1]];const lab=p=>p.name?p.n+' '+p.name:p.n;
+function marker(x,q,t,col){x.fillStyle=col;x.beginPath();x.arc(q[0],q[1],5,0,7);x.fill();x.fillStyle='#fff';x.font='bold 14px system-ui';x.fillText(t,q[0]+8,q[1]-8);}
+function fitFlat(){let x0=1e18,x1=-1e18,y0=1e18,y1=-1e18;for(const r of GRAT)for(const p of r){const q=pr(PJ,p);if(!q)continue;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
+ fv={s:(SZ-30)/Math.max(x1-x0,y1-y0),ox:0,oy:0,cx:(x0+x1)/2,cy:(y0+y1)/2};}
+function drawGlobe(){const x=gx;x.clearRect(0,0,SZ,SZ);x.fillStyle='#14263a';x.beginPath();x.arc(SZ/2,SZ/2,GR,0,7);x.fill();JUMP=1e9;
  GRAT.forEach(r=>stroke(x,r,gProj,'#2a3f55',0.7));LANDP.forEach(r=>stroke(x,r,gProj,'#8a9a78',1));
- for(const [i,j] of pairs()){stroke(x,gPath(P[i],P[j]),gProj,'#59c3d6',2.5);stroke(x,fPath(P[i],P[j]),gProj,'#f0a040',2,[6,5]);}
- P.slice(0,tri?3:2).forEach(p=>{const q=gProj(p);if(q[2])marker(x,q,p.name?p.n+' '+p.name:p.n,'#e0b354');});
- x.strokeStyle='#3a4a5c';x.beginPath();x.arc(S/2,S/2,GR,0,7);x.stroke();}
-function drawFlat(){const x=fx;x.clearRect(0,0,S,S);x.fillStyle='#14263a';x.beginPath();x.arc(S/2+fv.ox,S/2+fv.oy,180*KMPD*fv.s,0,7);x.fill();
- x.fillStyle='#3d4a36';for(const r of LANDP){x.beginPath();r.forEach((p,k)=>{const q=fProj(p);k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]);});
- if(r.some(p=>p.lat<-89)){x.closePath();x.arc(S/2+fv.ox,S/2+fv.oy,180*KMPD*fv.s,0,7);} // Antarctica: ring + rim, even-odd
- x.fill('evenodd');}
- GRAT.forEach(r=>stroke(x,r,fProj,'#2a3f55',0.7));
- for(const [i,j] of pairs()){stroke(x,gPath(P[i],P[j]),fProj,'#59c3d6',2,[6,5]);stroke(x,fPath(P[i],P[j]),fProj,'#f0a040',2.5);}
- P.slice(0,tri?3:2).forEach(p=>marker(x,fProj(p),p.name?p.n+' '+p.name:p.n,'#e0b354'));}
+ for(const [i,j] of pairs()){stroke(x,gPath(P[i],P[j]),gProj,'#59c3d6',2.5);stroke(x,fPath(PJ,P[i],P[j]),gProj,'#f0a040',2,[6,5]);}
+ P.slice(0,tri?3:2).forEach(p=>{const q=gProj(p);if(q[2])marker(x,q,lab(p),'#e0b354');});x.strokeStyle='#3a4a5c';x.beginPath();x.arc(SZ/2,SZ/2,GR,0,7);x.stroke();}
+function drawFlat(){const x=fx;x.clearRect(0,0,SZ,SZ);x.fillStyle='#0f1a26';x.fillRect(0,0,SZ,SZ);JUMP=SZ*0.25*Math.max(1,fv.s*(SZ-30)/SZ/(fv.s||1));JUMP=Math.max(60,fv.s*4000);
+ x.fillStyle='#2f3b2b';for(const r of LANDP){const qs=r.map(fProj);let ok=qs.every(q=>q[2]);for(let i=1;ok&&i<qs.length;i++)if(Math.hypot(qs[i][0]-qs[i-1][0],qs[i][1]-qs[i-1][1])>JUMP)ok=false;
+  if(ok&&!r.some(p=>p.lat<-85)){x.beginPath();qs.forEach((q,k)=>k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.fill();}}
+ GRAT.forEach(r=>stroke(x,r,fProj,'#2a3f55',0.7));LANDP.forEach(r=>stroke(x,r,fProj,'#8a9a78',0.9));
+ for(const [i,j] of pairs()){stroke(x,gPath(P[i],P[j],192),fProj,'#59c3d6',2,[6,5]);const a=fProj(P[i]),b=fProj(P[j]);if(a[2]&&b[2]){x.strokeStyle='#f0a040';x.lineWidth=2.5;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();}}
+ P.slice(0,tri?3:2).forEach(p=>{const q=fProj(p);if(q[2])marker(x,q,lab(p),'#e0b354');});}
 function dial(az1,az2){const c=$('dial'),x=c.getContext('2d'),W=260,r=105;x.clearRect(0,0,W,W);x.strokeStyle='#3a4a5c';x.lineWidth=1.5;x.beginPath();x.arc(W/2,W/2,r,0,7);x.stroke();
- x.fillStyle='#a39d90';x.font='13px system-ui';x.textAlign='center';['N','E','S','W'].forEach((s,i)=>{const a=i*90*D;x.fillText(s,W/2+Math.sin(a)*(r+14),W/2-Math.cos(a)*(r+14)+5);});
- for(let k=0;k<360;k+=10){const a=k*D,l=k%90?6:12;x.beginPath();x.moveTo(W/2+Math.sin(a)*r,W/2-Math.cos(a)*r);x.lineTo(W/2+Math.sin(a)*(r-l),W/2-Math.cos(a)*(r-l));x.stroke();}
- [[az1,'#59c3d6'],[az2,'#f0a040']].forEach(([a,col])=>{if(isNaN(a))return;x.strokeStyle=col;x.lineWidth=4;x.beginPath();x.moveTo(W/2,W/2);x.lineTo(W/2+Math.sin(a*D)*(r-16),W/2-Math.cos(a*D)*(r-16));x.stroke();});x.textAlign='left';}
-function eqs(A,B){const f=v=>v.toFixed(6),p1=A.lat*D,p2=B.lat*D,dl=(B.lon-A.lon)*D;
- const num=Math.sin(dl)*Math.cos(p2),den=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl);
+ x.fillStyle='#a39d90';x.font='13px system-ui';x.textAlign='center';['N','E','S','W'].forEach((s,i)=>{const a=i*90*D;x.fillText(s,W/2+S(a)*(r+14),W/2-C(a)*(r+14)+5);});
+ for(let k=0;k<360;k+=10){const a=k*D,l=k%90?6:12;x.beginPath();x.moveTo(W/2+S(a)*r,W/2-C(a)*r);x.lineTo(W/2+S(a)*(r-l),W/2-C(a)*(r-l));x.stroke();}
+ [[az1,'#59c3d6'],[az2,'#f0a040']].forEach(([a,col])=>{if(isNaN(a))return;x.strokeStyle=col;x.lineWidth=4;x.beginPath();x.moveTo(W/2,W/2);x.lineTo(W/2+S(a*D)*(r-16),W/2-C(a*D)*(r-16));x.stroke();});x.textAlign='left';}
+// ---------- text ----------
+function eqs(A,B){const f=v=>v.toFixed(6),p1=A.lat*D,p2=B.lat*D,dl=(((B.lon-A.lon)%360+540)%360-180)*D;
+ const num=S(dl)*C(p2),den=C(p1)*S(p2)-S(p1)*C(p2)*C(dl);
  $('eqg').textContent=`tan(az) = sin Δλ × cos φ₂ ÷ (cos φ₁ × sin φ₂ − sin φ₁ × cos φ₂ × cos Δλ)
 
-φ = latitude, Δλ = λ₂ − λ₁ (difference in longitude), az from north, clockwise.
+φ = latitude, Δλ = λ₂ − λ₁, az clockwise from north.
 
-φ₁ = ${A.lat.toFixed(4)}°   φ₂ = ${B.lat.toFixed(4)}°   Δλ = ${(((B.lon-A.lon)%360+540)%360-180).toFixed(4)}°
+φ₁ = ${A.lat.toFixed(4)}°   φ₂ = ${B.lat.toFixed(4)}°   Δλ = ${(dl/D).toFixed(4)}°
 numerator   = sin Δλ × cos φ₂ = ${f(num)}
 denominator = cos φ₁ × sin φ₂ − sin φ₁ × cos φ₂ × cos Δλ = ${f(den)}
-az = atan2(${f(num)}, ${f(den)}) = ${gAz(A,B).toFixed(4)}°
+az = atan2(numerator, denominator) = ${gAz(A,B).toFixed(4)}°
 
 atan2 takes the quadrant from the signs of the numerator and denominator.
 Source: Snyder, J. P. (1987). Map Projections: A Working Manual. USGS Professional Paper 1395, eq. (5-4b), p. 30.`;
- const r1=(90-A.lat)*KMPD,r2=(90-B.lat)*KMPD,[x1,y1]=ae(A),[x2,y2]=ae(B),dx=x2-x1,dy=y2-y1,l=A.lon*D,E=dx*Math.cos(l)+dy*Math.sin(l),N=-dx*Math.sin(l)+dy*Math.cos(l);
- $('eqf').textContent=`Map position (North Pole at the centre):
-r = R × (90° − φ) in radians = (90° − φ) × ${KMPD.toFixed(3)} km per degree
-x = r × sin λ
-y = −r × cos λ
-
-Local north at A points to the centre; local east is 90° clockwise from it:
-east  = Δx × cos λ₁ + Δy × sin λ₁
-north = −Δx × sin λ₁ + Δy × cos λ₁
-tan(az) = east ÷ north
-
-r₁ = ${r1.toFixed(1)} km   r₂ = ${r2.toFixed(1)} km
-A: x = ${x1.toFixed(1)}, y = ${y1.toFixed(1)}    B: x = ${x2.toFixed(1)}, y = ${y2.toFixed(1)}
-Δx = ${dx.toFixed(1)} km   Δy = ${dy.toFixed(1)} km
-east = ${E.toFixed(1)} km   north = ${N.toFixed(1)} km
-az = atan2(${E.toFixed(1)}, ${N.toFixed(1)}) = ${isNaN(fAz(A,B))?'undefined at the pole':fAz(A,B).toFixed(4)+'°'}
-
-Source: Snyder (1987), eqs. (25-3) and (25-4), north polar aspect, p. 195. R = 6,371 km.`;}
-const km=d=>(d<1000?d.toFixed(2):d.toFixed(0))+' km';
-function update(){const A=P[0],B=P[1];const g1=gAz(A,B),f1=fAz(A,B);dial(g1,f1);
- let h=`<table><tr><th>A → B</th><th class="cy">Globe</th><th class="am">Flat AE</th></tr>
- <tr><td>Face at A${A.name?' ('+A.name+')':''}</td><td class="cy">${g1.toFixed(2)}°</td><td class="am">${isNaN(f1)?'–':f1.toFixed(2)+'°'}</td></tr>
- <tr><td>Face at B${B.name?' ('+B.name+')':''} (back to A)</td><td class="cy">${gAz(B,A).toFixed(2)}°</td><td class="am">${isNaN(fAz(B,A))?'–':fAz(B,A).toFixed(2)+'°'}</td></tr>
- <tr><td>Distance</td><td class="cy">${km(gDist(A,B))}</td><td class="am">${km(fDist(A,B))}</td></tr>
- <tr><td>AE − globe at A</td><td colspan=2 class="yl">${isNaN(f1)?'–':(((f1-g1+540)%360)-180).toFixed(2)+'°'}</td></tr></table>`;
- if(tri){const gA=[],fA=[];for(let i=0;i<3;i++){const j=(i+1)%3,k=(i+2)%3;gA.push(ang(gAz(P[i],P[j]),gAz(P[i],P[k])));fA.push(ang(fAz(P[i],P[j]),fAz(P[i],P[k])));}
-  const gs=gA.reduce((a,b)=>a+b),fs=fA.reduce((a,b)=>a+b),eps=gs-180;
-  h+=`<h3 style="margin-top:14px">Triangle ABC: corner angle = difference of the two azimuths</h3><table><tr><th>Corner</th><th class="cy">Globe</th><th class="am">Flat AE</th></tr>`+
-  [0,1,2].map(i=>`<tr><td>${P[i].n}</td><td class="cy">${dms(gA[i])}</td><td class="am">${dms(fA[i])}</td></tr>`).join('')+
-  `<tr><td><b>Sum</b></td><td class="cy"><b>${dms(gs)}</b></td><td class="am"><b>${dms(fs)}</b></td></tr>
-  <tr><td>Sum − 180°</td><td class="cy">${dms(eps)}</td><td class="am">${dms(Math.abs(fs-180))}</td></tr>
-  <tr><td>Area</td><td class="cy">${(eps*D*R*R).toExponential(3)} km²</td><td class="am">${(Math.abs((ae(P[1])[0]-ae(P[0])[0])*(ae(P[2])[1]-ae(P[0])[1])-(ae(P[2])[0]-ae(P[0])[0])*(ae(P[1])[1]-ae(P[0])[1]))/2).toExponential(3)} km²</td></tr></table>
-  <p class="dim">Globe: the three corner angles add to 180° + ε, and ε = area ÷ R². Flat AE: straight lines on a plane, so the corners add to 180° exactly, whatever the size. Each corner angle is the difference of the two azimuths at that corner.</p>`;}
- else h+=`<p class="dim">The globe line is the great circle; the flat line is straight on the AE map. Dashed lines show each model's path drawn on the other map.</p>`;
- $('out').innerHTML=h;eqs(A,B);drawGlobe();drawFlat();
+ const J=PROJ[PJ],F=mapFrame(PJ,A),b=pr(PJ,B);$('eqft').textContent='Flat map azimuth A → B: '+J.name;
+ let t=`Map position (sphere, R = 6,371 km; φ latitude, λ longitude):\n${J.eq}\n\n`;
+ t+=`Direction on the map:\nnorth at A = map(φ₁ + 0.001°, λ₁) − map(φ₁, λ₁)   (the way A's meridian runs on the map)\nd = map(B) − map(A)                               (the straight line on the map)\naz = angle from north to d, measured toward the map's east at A\n\n`;
+ if(F&&b){const d=[b[0]-F.a[0],b[1]-F.a[1]],nn=Math.hypot(...F.N);t+=`A: x = ${F.a[0].toFixed(2)}, y = ${F.a[1].toFixed(2)} km\nB: x = ${b[0].toFixed(2)}, y = ${b[1].toFixed(2)} km\nd = (${d[0].toFixed(2)}, ${d[1].toFixed(2)}) km\nnorth at A = (${(F.N[0]/nn).toFixed(6)}, ${(F.N[1]/nn).toFixed(6)})\naz = ${dg(fAz(PJ,A,B))}\n`;}
+ else t+='A or B is outside this map.\n';
+ t+=J.src?`\nSource: Snyder (1987), ${J.src}.`:'\nSource: digitised grid of the hand-drawn dual-pole map (rings and meridians every 15°).';$('eqf').textContent=t;}
+function update(){const A=P[0],B=P[1],g1=gAz(A,B),f1=fAz(PJ,A,B);dial(g1,f1);$('ftitle').textContent=PROJ[PJ].name;$('fnote').textContent=PROJ[PJ].note;
+ $('out').innerHTML=`<table><tr><th>A → B</th><th class="cy">Globe</th><th class="am">This map</th></tr>
+ <tr><td>Face at A${A.name?' ('+A.name+')':''}</td><td class="cy">${dg(g1)}</td><td class="am">${dg(f1)}</td></tr>
+ <tr><td>Face at B${B.name?' ('+B.name+')':''}</td><td class="cy">${dg(gAz(B,A))}</td><td class="am">${dg(fAz(PJ,B,A))}</td></tr>
+ <tr><td>Distance</td><td class="cy">${km(gDist(A,B))}</td><td class="am">${km(fDist(PJ,A,B))}</td></tr>
+ <tr><td>Map − globe at A</td><td colspan=2 class="yl">${sgn(df(f1,g1))}</td></tr></table>
+ <p class="dim">Dashed lines show each model's line drawn on the other view.</p>`;
+ $('all').innerHTML=`<table><tr><th>Map</th><th>Face at A</th><th>Map − globe</th><th>Face at B</th><th>Map length</th></tr><tr><td class="cy">Globe (great circle)</td><td class="cy">${dg(g1)}</td><td></td><td class="cy">${dg(gAz(B,A))}</td><td class="cy">${km(gDist(A,B))}</td></tr>`+
+  PK.map(k=>{const a=fAz(k,A,B),b=fAz(k,B,A);return`<tr class="${k===PJ?'cur':''}" data-k="${k}" style="cursor:pointer"><td>${PROJ[k].name}</td><td>${dg(a)}</td><td class="yl">${sgn(df(a,g1))}</td><td>${dg(b)}</td><td>${km(fDist(k,A,B))}</td></tr>`;}).join('')+`</table><p class="dim">Click a row to show that map. "–" means the point is outside that map.</p>`;
+ $('all').querySelectorAll('tr[data-k]').forEach(r=>r.onclick=()=>{PJ=r.dataset.k;ps2.value=PJ;fitFlat();update();});
+ if(tri){const gA=[],fA=[];for(let i=0;i<3;i++){const j=(i+1)%3,k=(i+2)%3;gA.push(ang(gAz(P[i],P[j]),gAz(P[i],P[k])));fA.push(ang(fAz(PJ,P[i],P[j]),fAz(PJ,P[i],P[k])));}
+  const gs=gA.reduce((a,b)=>a+b),fs=fA.reduce((a,b)=>a+b);
+  $('tri').innerHTML=`<table><tr><th>Corner</th><th class="cy">Globe</th><th class="am">${PROJ[PJ].name.split(':')[0].split('(')[0]}</th></tr>`+[0,1,2].map(i=>`<tr><td>${lab(P[i])}</td><td class="cy">${dms(gA[i])}</td><td class="am">${dms(fA[i])}</td></tr>`).join('')+
+  `<tr><td><b>Sum</b></td><td class="cy"><b>${dms(gs)}</b></td><td class="am"><b>${dms(fs)}</b></td></tr><tr><td>Sum − 180°</td><td class="cy">${dms(gs-180)}</td><td class="am">${dms(Math.abs(fs-180))}</td></tr></table>
+  <p class="dim">Each corner angle is the difference of the two azimuths at that corner. On the globe the corners add to 180° + ε, with ε = area ÷ R². On any flat map the three straight sides make a plane triangle, so its corners add to 180°.</p>`;}
+ else $('tri').innerHTML='<p class="dim">Turn on "Triangle (A, B, C)" to compare a triangle\'s corner angles.</p>';
+ eqs(A,B);drawGlobe();drawFlat();
  P.forEach((p,i)=>{const e=$('pt'+i);if(!e)return;e.classList.toggle('sel',i===sel);e.style.display=(i<2||tri)?'':'none';const [a,b]=e.querySelectorAll('input');if(document.activeElement!==a)a.value=p.lat.toFixed(4);if(document.activeElement!==b)b.value=p.lon.toFixed(4);});}
 // ---------- controls ----------
 P.forEach((p,i)=>{const d=document.createElement('div');d.className='pt';d.id='pt'+i;d.innerHTML=`<b>${p.n}</b> lat <input type=number step=0.0001> lon <input type=number step=0.0001>`;
- d.onclick=()=>{sel=i;update();};const [a,b]=d.querySelectorAll('input');a.oninput=()=>{if(!isNaN(+a.value)&&a.value!==''){p.name='';p.lat=Math.max(-90,Math.min(90,+a.value));update();}};b.oninput=()=>{if(!isNaN(+b.value)&&b.value!==''){p.name='';p.lon=+b.value;update();}};$('ctl').appendChild(d);});
+ d.onclick=()=>{sel=i;update();};const [a,b]=d.querySelectorAll('input');a.oninput=()=>{if(a.value!==''&&!isNaN(+a.value)){p.name='';p.lat=Math.max(-90,Math.min(90,+a.value));update();}};b.oninput=()=>{if(b.value!==''&&!isNaN(+b.value)){p.name='';p.lon=+b.value;update();}};$('ctl').appendChild(d);});
+const ps2=document.createElement('select');ps2.innerHTML=PK.map(k=>`<option value="${k}">${PROJ[k].name}</option>`).join('');ps2.onchange=()=>{PJ=ps2.value;fitFlat();update();};$('ctl').appendChild(ps2);
 const PRE=[
  ["Cel theo: Mike's → Pikes Peak",[[39.0,-104.5,"Mike's"],[38.840279,-105.044441,"Pikes Peak"]]],
  ["Cel theo: observer → Baril Peak",[[50.35,-113.71,"Observer"],[50.29755,-114.755318,"Baril Peak"]]],
@@ -158,20 +192,21 @@ const PRE=[
  ['Anchorage → Oslo',[[61.2181,-149.9003,'Anchorage'],[59.9139,10.7522,'Oslo']]],
  ['Triangle: London, New York, Cape Town',[[51.5074,-0.1278,'London'],[40.7128,-74.0060,'New York'],[-33.9249,18.4241,'Cape Town']]],
  ['Triangle: Sydney, Santiago, Johannesburg',[[-33.8688,151.2093,'Sydney'],[-33.4489,-70.6693,'Santiago'],[-26.2041,28.0473,'Johannesburg']]]];
+
+const tb=document.createElement('button');tb.textContent='Triangle (A, B, C)';tb.onclick=()=>{tri=!tri;tb.classList.toggle('on',tri);if(!tri&&sel>1)sel=0;update();};
 const ps=document.createElement('select');ps.innerHTML='<option>Presets…</option>'+PRE.map((x,i)=>`<option value=${i}>${x[0]}</option>`).join('');
-ps.style.cssText='background:#1d232c;color:#e8e4da;border:1px solid #333;border-radius:6px;padding:6px';
 ps.onchange=()=>{const x=PRE[+ps.value];if(!x)return;x[1].forEach((q,i)=>{P[i].lat=q[0];P[i].lon=q[1];P[i].name=q[2];});tri=x[1].length===3;tb.classList.toggle('on',tri);sel=0;
  const m=x[1].reduce((a,q)=>[a[0]+q[0]/x[1].length,a[1]+q[1]/x[1].length],[0,0]);view.la=m[0];view.lo=x[1].length===2&&Math.abs(x[1][0][1]-x[1][1][1])>180?(m[1]+360)%360-180:m[1];update();};
-$('ctl').appendChild(ps);
-const tb=document.createElement('button');tb.textContent='Triangle (A, B, C)';tb.className='on';tb.onclick=()=>{tri=!tri;tb.classList.toggle('on',tri);if(!tri&&sel>1)sel=0;update();};$('ctl').appendChild(tb);
+$('ctl').appendChild(ps);$('ctl').appendChild(tb);
 function hook(c,inv,drag,wheel){let d=null;c.addEventListener('pointerdown',e=>{d={x:e.offsetX,y:e.offsetY,m:false};c.setPointerCapture(e.pointerId);});
  c.addEventListener('pointermove',e=>{if(!d)return;const dx=e.offsetX-d.x,dy=e.offsetY-d.y;if(Math.hypot(dx,dy)>3)d.m=true;if(d.m){drag(dx,dy);d.x=e.offsetX;d.y=e.offsetY;update();}});
  c.addEventListener('pointerup',e=>{if(d&&!d.m){const p=inv(e.offsetX,e.offsetY);if(p){P[sel].lat=p.lat;P[sel].lon=p.lon;P[sel].name='';sel=(sel+1)%(tri?3:2);update();}}d=null;});
  if(wheel)c.addEventListener('wheel',e=>{e.preventDefault();wheel(e);update();},{passive:false});}
 hook($('g'),gInv,(dx,dy)=>{view.lo=((view.lo-dx*0.4)+540)%360-180;view.la=Math.max(-89,Math.min(89,view.la+dy*0.4));});
-hook($('f'),fInv,(dx,dy)=>{fv.ox+=dx;fv.oy+=dy;},e=>{const k=e.deltaY<0?1.2:1/1.2,mx=e.offsetX-S/2,my=e.offsetY-S/2;fv.ox=mx-(mx-fv.ox)*k;fv.oy=my-(my-fv.oy)*k;fv.s*=k;});
-update();
-// self-check: London -> New York great-circle initial bearing is about 288°
+hook($('f'),fInv,(dx,dy)=>{fv.ox+=dx;fv.oy+=dy;},e=>{const k=e.deltaY<0?1.2:1/1.2,mx=e.offsetX-SZ/2,my=e.offsetY-SZ/2;fv.ox=mx-(mx-fv.ox)*k;fv.oy=my-(my-fv.oy)*k;fv.s*=k;});
+fitFlat();update();
+// self-checks
 console.assert(Math.abs(gAz({lat:51.5,lon:-0.1},{lat:40.7,lon:-74})-288.3)<1,'gAz');
-console.assert(Math.abs(fAz({lat:0,lon:0},{lat:10,lon:0}))<1e-9,'fAz north');
+for(const k of ['stereo','merc','lcc'])console.assert(Math.abs(df(fAz(k,{lat:39,lon:-104.5},{lat:39.001,lon:-104.499}),gAz({lat:39,lon:-104.5},{lat:39.001,lon:-104.499})))<0.01,'conformal '+k);
+console.assert(Math.abs(df(fAz('ae',{lat:51.5,lon:-0.1},{lat:40.7,lon:-74}),297.66))<0.05,'ae');
 </script></body></html>

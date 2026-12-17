@@ -42,6 +42,10 @@ Each part of the video takes its numbers from the report section named here. The
 | 9:29 What flat would need | Their corrections against what a flat disc needs | 14 | pp. 83, 88-93, 241 |
 | 9:51 Summary | The results in one place | 1 | |
 
+## Follow-up
+
+How the Angles Were Measured ([`angles_measured_1879/`](../angles_measured_1879/)): what the instruments read, intrinsic and extrinsic curvature, Gauss's Hanover survey, Legendre's theorem and the vertical angles.
+
 ## References
 
 Ibáñez, C., & Perrier, F. (1886). Jonction géodésique et astronomique de l'Algérie avec l'Espagne, exécutée en commun en 1879. Paris: Imprimerie nationale. Gallica, Bibliothèque nationale de France, ark:/12148/bpt6k317496c.

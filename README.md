@@ -13,6 +13,19 @@ Aether Cosmology Research Group. Pre-release draft, October 2026. Not peer revie
 - Click any formula card, record row or fact marked ⤢ to see the cited source pages.
 - `railway_lengths.kml` opens in Google Earth: the Port Augusta to Kalgoorlie line, Cook to Deakin, the Great Salt Lake trestle and the Lucin Cutoff, with their A and B ends.
 
+## Geodetic surveys
+
+The survey data is in its own repository: [Geodetic_Surveying_Internal_Review](https://github.com/AlanSpaceAudits/Geodetic_Surveying_Internal_Review) ([landing page](https://alanspaceaudits.github.io/Geodetic_Surveying_Internal_Review/)).
+
+| Item | Open |
+|---|---|
+| **Master Triangle Table**: every triangle of 90 surveys (8,886 triangles), filterable and sortable, with the printed page for each one | [Launch](https://alanspaceaudits.github.io/Geodetic_Surveying_Internal_Review/Master_Triangle_Table.html) |
+| World Triangulation Map: the 90 surveys on one map, with survey analysis | [Launch](https://alanspaceaudits.github.io/Geodetic_Surveying_Internal_Review/World_Triangulation_Map.html) |
+| Transcontinental Triangulation Map: the 39th-parallel arc, triangle by triangle (Schott, 1900) | [Launch](https://alanspaceaudits.github.io/Geodetic_Surveying_Internal_Review/Transcontinental_Triangulation_Map.html) |
+| Survey Measurements and Corrections: what 20 surveys measured and how they corrected it, stage by stage | [Read](https://alanspaceaudits.github.io/Geodetic_Surveying_Internal_Review/Survey_Measurements_and_Corrections.html) |
+| How the Big Triangulations Were Measured: the written review, with every citation opening the page | [Read](https://alanspaceaudits.github.io/Geodetic_Surveying_Internal_Review/review.html) |
+| Sources with download links | [List](https://github.com/AlanSpaceAudits/Geodetic_Surveying_Internal_Review/blob/main/project_sources/master_source.md) |
+
 ## Also in this repository
 
 | Item | Open | Folder | Author |
